@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Can You Fool My AI? — Image Recognition</title>
+  <meta name="description" content="Train a small in-browser AI to recognize a pen, bottle, and notebook. Then see when it succeeds and when it fails." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="page-bg" aria-hidden="true">
+    <span class="blob blob-a"></span>
+    <span class="blob blob-b"></span>
+    <span class="grid-overlay"></span>
+  </div>
+
+  <header class="site-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M12 2v2.5M12 19.5V22M4.22 4.22l1.77 1.77M17.01 17.01l1.77 1.77M2 12h2.5M19.5 12H22M4.22 19.78l1.77-1.77M17.01 6.99l1.77-1.77"/>
+        </svg>
+      </span>
+      <span class="brand-name">Fool My AI</span>
+    </div>
+    <p class="header-tag">A tiny image-recognition experiment</p>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <p class="eyebrow">Image recognition project</p>
+      <h1>Can you <span class="highlight">fool</span> my AI?</h1>
+      <p class="hero-lead">
+        Train a small model to recognize three everyday objects &mdash; a <strong>pen</strong>,
+        a <strong>bottle</strong>, and a <strong>notebook</strong>. Then put it to the test:
+        see when it gets it right, and discover how easily a new background or different lighting
+        can trip it up.
+      </p>
+      <div class="hero-pills">
+        <span class="pill"><span class="pill-dot dot-train"></span>1. Train</span>
+        <span class="pill"><span class="pill-dot dot-test"></span>2. Test</span>
+        <span class="pill"><span class="pill-dot dot-check"></span>3. Check</span>
+      </div>
+    </section>
+
+    <section class="status-bar" id="statusBar" aria-live="polite">
+      <div class="status-icon" id="statusIcon">
+        <span class="spinner" id="statusSpinner"></span>
+      </div>
+      <div class="status-text">
+        <p class="status-title" id="statusTitle">Loading the vision brain&hellip;</p>
+        <p class="status-detail" id="statusDetail">Downloading MobileNet (a pre-trained feature extractor). This runs entirely in your browser &mdash; no images leave your device.</p>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <!-- LEFT: camera / preview -->
+      <section class="panel panel-camera">
+        <div class="panel-head">
+          <div>
+            <p class="panel-step">Your camera</p>
+            <h2 class="panel-title">Show an object</h2>
+          </div>
+          <div class="camera-controls">
+            <button class="btn btn-ghost btn-small" id="btnFlip" type="button" title="Flip camera" disabled>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 3l-3 4 3 4"/><path d="M4 17h9"/><path d="M10 21l3-4-3-4"/></svg>
+              Flip
+            </button>
+          </div>
+        </div>
+
+        <div class="camera-frame" id="cameraFrame">
+          <video id="webcam" autoplay playsinline muted></video>
+          <canvas id="captureCanvas" width="224" height="224" class="hidden"></canvas>
+          <div class="camera-placeholder" id="cameraPlaceholder">
+            <svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>
+            </svg>
+            <p>Camera is off</p>
+            <button class="btn btn-primary" id="btnStartCamera" type="button" disabled>Start camera</button>
+            <p class="placeholder-note">Or upload an image below</p>
+          </div>
+          <div class="live-badge" id="liveBadge">
+            <span class="live-dot"></span>LIVE
+          </div>
+          <div class="prediction-overlay" id="predictionOverlay">
+            <span class="prediction-overlay-label">I think this is a</span>
+            <span class="prediction-overlay-value" id="overlayValue">—</span>
+            <span class="prediction-overlay-conf" id="overlayConf"></span>
+          </div>
+        </div>
+
+        <div class="upload-row">
+          <label class="btn btn-ghost btn-small upload-label" for="imageUpload" id="uploadLabel">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Upload an image instead
+          </label>
+          <input type="file" id="imageUpload" accept="image/*" class="sr-only" />
+          <span class="upload-name" id="uploadName"></span>
+        </div>
+        <p class="camera-hint" id="cameraHint">Tip: good lighting and a plain background make training examples clearer.</p>
+      </section>
+
+      <!-- RIGHT: training -->
+      <section class="panel panel-train">
+        <div class="panel-head">
+          <div>
+            <p class="panel-step">Step 1</p>
+            <h2 class="panel-title">Train the model</h2>
+          </div>
+          <div class="sample-total">
+            <span class="sample-total-num" id="totalSamples">0</span>
+            <span class="sample-total-label">examples</span>
+          </div>
+        </div>
+        <p class="panel-lead">Hold each object in front of the camera and add examples. The more varied your examples, the smarter your AI gets.</p>
+
+        <div class="class-cards" id="classCards">
+          <div class="class-card" data-class="0">
+            <div class="class-card-top">
+              <div class="class-icon class-icon-pen" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              </div>
+              <div class="class-info">
+                <p class="class-name">Pen</p>
+                <p class="class-count"><span id="count-0">0</span> examples</p>
+              </div>
+            </div>
+            <div class="class-bar-track"><div class="class-bar-fill bar-pen" id="bar-0" style="width:0%"></div></div>
+            <div class="class-actions">
+              <button class="btn btn-sample" id="add-0" type="button" disabled>
+                <span class="btn-plus">+</span> Add example
+              </button>
+              <button class="btn-icon" id="clear-0" type="button" title="Clear pen examples" disabled aria-label="Clear pen examples">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+              </button>
+            </div>
+            <div class="thumbs" id="thumbs-0"></div>
+          </div>
+
+          <div class="class-card" data-class="1">
+            <div class="class-card-top">
+              <div class="class-icon class-icon-bottle" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"/><path d="M10 2v3.5a2 2 0 0 1-.6 1.4L8 8.5V20a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V8.5l-1.4-1.6a2 2 0 0 1-.6-1.4V2"/><path d="M8 11h8"/></svg>
+              </div>
+              <div class="class-info">
+                <p class="class-name">Bottle</p>
+                <p class="class-count"><span id="count-1">0</span> examples</p>
+              </div>
+            </div>
+            <div class="class-bar-track"><div class="class-bar-fill bar-bottle" id="bar-1" style="width:0%"></div></div>
+            <div class="class-actions">
+              <button class="btn btn-sample" id="add-1" type="button" disabled>
+                <span class="btn-plus">+</span> Add example
+              </button>
+              <button class="btn-icon" id="clear-1" type="button" title="Clear bottle examples" disabled aria-label="Clear bottle examples">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+              </button>
+            </div>
+            <div class="thumbs" id="thumbs-1"></div>
+          </div>
+
+          <div class="class-card" data-class="2">
+            <div class="class-card-top">
+              <div class="class-icon class-icon-notebook" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8 7h8M8 11h5"/></svg>
+              </div>
+              <div class="class-info">
+                <p class="class-name">Notebook</p>
+                <p class="class-count"><span id="count-2">0</span> examples</p>
+              </div>
+            </div>
+            <div class="class-bar-track"><div class="class-bar-fill bar-notebook" id="bar-2" style="width:0%"></div></div>
+            <div class="class-actions">
+              <button class="btn btn-sample" id="add-2" type="button" disabled>
+                <span class="btn-plus">+</span> Add example
+              </button>
+              <button class="btn-icon" id="clear-2" type="button" title="Clear notebook examples" disabled aria-label="Clear notebook examples">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+              </button>
+            </div>
+            <div class="thumbs" id="thumbs-2"></div>
+          </div>
+        </div>
+
+        <div class="train-actions">
+          <button class="btn btn-primary btn-train" id="btnTrain" type="button" disabled>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Train my model
+          </button>
+          <button class="btn btn-ghost" id="btnReset" type="button">Reset all</button>
+        </div>
+        <p class="train-note" id="trainNote">Add at least <strong>5 examples</strong> per object to train (15 total).</p>
+
+        <div class="training-progress" id="trainingProgress">
+          <div class="training-progress-head">
+            <span id="trainingLabel">Training&hellip;</span>
+            <span id="trainingEpoch">Epoch 0 / 20</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill" style="width:0%"></div>
+          </div>
+          <p class="training-loss" id="trainingLoss">Loss: &mdash;</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- PREDICTION / TEST SECTION -->
+    <section class="panel panel-predict">
+      <div class="panel-head panel-head-predict">
+        <div>
+          <p class="panel-step">Step 2 &amp; 3</p>
+          <h2 class="panel-title">Test it &mdash; can you fool it?</h2>
+        </div>
+        <div class="predict-controls">
+          <button class="btn btn-primary" id="btnPredict" type="button" disabled>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Predict once
+          </button>
+          <button class="btn btn-ghost" id="btnLive" type="button" disabled>
+            <span class="live-toggle-dot" id="liveToggleDot"></span>
+            Live prediction
+          </button>
+        </div>
+      </div>
+      <p class="panel-lead">Once trained, show an object and see what the AI thinks. Try changing the background, the lighting, or the angle &mdash; then watch where it slips.</p>
+
+      <div class="predict-layout">
+        <div class="predict-result">
+          <div class="verdict" id="verdict">
+            <p class="verdict-idle">Train the model, then test it here.</p>
+          </div>
+          <div class="confidence-list" id="confidenceList">
+            <div class="conf-row" data-conf="0">
+              <div class="conf-label">
+                <span class="conf-name">Pen</span>
+                <span class="conf-pct" id="conf-pct-0">0%</span>
+              </div>
+              <div class="conf-track"><div class="conf-fill bar-pen" id="conf-bar-0" style="width:0%"></div></div>
+            </div>
+            <div class="conf-row" data-conf="1">
+              <div class="conf-label">
+                <span class="conf-name">Bottle</span>
+                <span class="conf-pct" id="conf-pct-1">0%</span>
+              </div>
+              <div class="conf-track"><div class="conf-fill bar-bottle" id="conf-bar-1" style="width:0%"></div></div>
+            </div>
+            <div class="conf-row" data-conf="2">
+              <div class="conf-label">
+                <span class="conf-name">Notebook</span>
+                <span class="conf-pct" id="conf-pct-2">0%</span>
+              </div>
+              <div class="conf-track"><div class="conf-fill bar-notebook" id="conf-bar-2" style="width:0%"></div></div>
+            </div>
+          </div>
+          <p class="predict-hint" id="predictHint">
+            <span class="hint-icon" aria-hidden="true">&#128161;</span>
+            <span id="predictHintText">Try this: train with a plain background, then test against a busy one. Does it still recognize your object?</span>
+          </p>
+        </div>
+
+        <div class="predict-notes">
+          <div class="notes-head">
+            <h3 class="notes-title">Your test log</h3>
+            <p class="notes-sub">Mark each prediction to see where your AI succeeds and fails.</p>
+          </div>
+          <div class="notes-empty" id="notesEmpty">
+            <p>No tests yet. Make a prediction, then mark it right or wrong.</p>
+          </div>
+          <ul class="notes-list" id="notesList" aria-live="polite"></ul>
+          <div class="notes-summary" id="notesSummary">
+            <div class="summary-stat">
+              <span class="summary-num summary-num-ok" id="statCorrect">0</span>
+              <span class="summary-label">Correct</span>
+            </div>
+            <div class="summary-stat">
+              <span class="summary-num summary-num-bad" id="statWrong">0</span>
+              <span class="summary-label">Fooled it</span>
+            </div>
+            <div class="summary-stat">
+              <span class="summary-num" id="statTotal">0</span>
+              <span class="summary-label">Tests</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LESSONS SECTION -->
+    <section class="lessons">
+      <div class="lessons-head">
+        <p class="eyebrow">What this shows</p>
+        <h2 class="lessons-title">What you're learning about AI</h2>
+      </div>
+      <div class="lessons-grid">
+        <article class="lesson-card">
+          <div class="lesson-icon lesson-icon-a" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <h3>Training examples matter</h3>
+          <p>Your model only knows what you've shown it. A handful of similar photos teaches it a narrow idea of "pen." Show it different angles and distances, and it learns a stronger one.</p>
+        </article>
+        <article class="lesson-card">
+          <div class="lesson-icon lesson-icon-b" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </div>
+          <h3>New conditions confuse it</h3>
+          <p>Change the lighting or swap the background and the same object can suddenly look "different" to the model. That gap between training and real life is a real challenge in AI.</p>
+        </article>
+        <article class="lesson-card">
+          <div class="lesson-icon lesson-icon-c" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          </div>
+          <h3>Testing reveals the truth</h3>
+          <p>A model can feel perfect on familiar examples but fail on new ones. Testing &mdash; especially the tricky cases &mdash; is how you find out what it actually learned.</p>
+        </article>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p class="footer-left">
+        <span class="footer-brand">Fool My AI</span>
+        <span class="footer-sep" aria-hidden="true">/</span>
+        <span>Built with TensorFlow.js &amp; MobileNet. Runs entirely in your browser.</span>
+      </p>
+      <p class="footer-right">Your images never leave this device.</p>
+    </footer>
+  </main>
+
+  <!-- TensorFlow.js and MobileNet (pinned versions for stability) -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/knn-classifier@1.2.6/dist/knn-classifier.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
