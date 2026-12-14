@@ -2,6 +2,8 @@
 
 A small in-browser image-recognition experiment. Train a tiny model to recognize three everyday objects (a **pen**, **bottle**, and **notebook**), then test it to see when it gets things right and when it gets fooled.
 
+**Live demo:** https://dheerajspatil.github.io/can-you-fool-my-ai/
+
 ## What it shows
 
 - **Training examples matter.** The model only learns from the examples you give it. More varied angles and distances make it more reliable.
